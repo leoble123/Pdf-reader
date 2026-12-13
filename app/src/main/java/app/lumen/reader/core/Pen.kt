@@ -47,8 +47,13 @@ fun requestLowLatency(view: View, event: PointerEvent) {
  * Draws a stroke whose width varies per point (pressure) as short round-capped segments.
  * [widths] multiplies [baseWidth]; when null the whole stroke is one smoothed path.
  */
-fun PenMath.drawVariable(canvas: Canvas, points: FloatArray, widths: FloatArray, w: Float, h: Float, baseWidth: Float, paint: Paint) {
-    val n = points.size / 2
+fun PenMath.drawVariable(
+    canvas: Canvas, points: FloatArray, widths: FloatArray, w: Float, h: Float, baseWidth: Float, paint: Paint,
+    count: Int = points.size / 2
+) {
+    // Only the first [count] points are real: a live stroke's buffer has spare (zero) capacity.
+    val n = count
+    if (n <= 0) return
     if (n == 1) {
         val style = paint.style
         paint.style = Paint.Style.FILL
@@ -160,7 +165,7 @@ class PenStroke(val aspect: Float, val pressure: Boolean) {
     fun draw(canvas: Canvas, w: Float, h: Float, baseWidth: Float, paint: Paint) {
         if (size == 0) return
         if (pressure && shape == null) {
-            PenMath.drawVariable(canvas, pts, wid, w, h, baseWidth, paint.apply { strokeCap = Paint.Cap.ROUND })
+            PenMath.drawVariable(canvas, pts, wid, w, h, baseWidth, paint.apply { strokeCap = Paint.Cap.ROUND }, count = size)
             drawPrediction(canvas, w, h, baseWidth * wid[size - 1], paint)
             return
         }
@@ -320,6 +325,7 @@ fun PointerEvent.isCancellation(): Boolean {
  */
 class PenPredictor(view: View) {
     private val predictor = runCatching { androidx.input.motionprediction.MotionEventPredictor.newInstance(view) }.getOrNull()
+    private val maxJumpPx = 48f * view.resources.displayMetrics.density
 
     fun record(event: PointerEvent) {
         val me = event.motionEvent ?: return
@@ -335,9 +341,13 @@ class PenPredictor(view: View) {
                 me.getToolType(it) == MotionEvent.TOOL_TYPE_STYLUS || me.getToolType(it) == MotionEvent.TOOL_TYPE_ERASER
             } ?: return null
             val pIdx = (0 until p.pointerCount).firstOrNull { p.getPointerId(it) == me.getPointerId(idx) } ?: 0
+            if (p.getPointerId(pIdx) != me.getPointerId(idx)) return null
             val ox = change.position.x - me.getX(idx)
             val oy = change.position.y - me.getY(idx)
-            return androidx.compose.ui.geometry.Offset(p.getX(pIdx) + ox, p.getY(pIdx) + oy)
+            val ahead = androidx.compose.ui.geometry.Offset(p.getX(pIdx) + ox, p.getY(pIdx) + oy)
+            // A frame of prediction is a short hop; anything far away is a bad guess, not ink.
+            if (!ahead.x.isFinite() || !ahead.y.isFinite() || (ahead - change.position).getDistance() > maxJumpPx) return null
+            return ahead
         } finally {
             p.recycle()
         }
