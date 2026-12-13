@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.AnnotatedString
 
+/** Decoded picture type for this platform (Lumen for PC has its own RichDoc.kt with ImageBitmap). */
+typealias PlatformImage = Bitmap
+
 /** A format-neutral document model: every rich format is parsed into this and rendered by one view. */
 @Immutable
 sealed interface Block {
@@ -13,7 +16,7 @@ sealed interface Block {
     data class Quote(val text: AnnotatedString) : Block
     data class Code(val text: String, val lang: String?) : Block
     data object Rule : Block
-    class Image(val key: String, val alt: String?, val load: suspend (maxWidth: Int) -> Bitmap?) : Block
+    class Image(val key: String, val alt: String?, val load: suspend (maxWidth: Int) -> PlatformImage?) : Block
     data class Table(val rows: List<List<AnnotatedString>>, val header: Boolean) : Block
     data class Section(val title: String, val index: Int) : Block
     data class Slide(val index: Int, val title: AnnotatedString?, val body: List<Block>) : Block

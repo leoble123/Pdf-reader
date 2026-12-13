@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import app.lumen.reader.core.PenMath
+import app.lumen.reader.core.drawVariable
+import app.lumen.reader.core.path
 import app.lumen.reader.core.PenStroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -38,50 +40,6 @@ import kotlin.math.max
 import kotlin.math.min
 
 enum class InkTool { Pen, Highlighter, Eraser, Lasso, Text }
-
-/** Everything is stored in page-normalized coordinates (0..1 of page width/height) so it's resolution-free. */
-sealed interface Mark {
-    val color: Int
-    fun translated(dx: Float, dy: Float): Mark
-    fun recolored(color: Int): Mark
-
-    /** [widths] holds per-point pressure multipliers of [width]; null means an even stroke. */
-    class Ink(
-        val points: FloatArray,
-        override val color: Int,
-        val width: Float,
-        val highlighter: Boolean,
-        val widths: FloatArray? = null
-    ) : Mark {
-        // The built path is cached for the size it was built at, so redraws don't rebuild it.
-        internal var path: android.graphics.Path? = null
-        internal var pathW = 0f
-        internal var pathH = 0f
-
-        override fun translated(dx: Float, dy: Float) =
-            Ink(FloatArray(points.size) { points[it] + if (it % 2 == 0) dx else dy }, color, width, highlighter, widths)
-
-        override fun recolored(color: Int) = Ink(points, color, width, highlighter, widths)
-
-        /** left, top, right, bottom of the points, so the eraser can skip far-away strokes cheaply. */
-        val bounds: FloatArray by lazy {
-            var l = 1f; var t = 1f; var r = 0f; var b = 0f
-            for (i in 0 until points.size / 2) {
-                l = min(l, points[i * 2]); r = max(r, points[i * 2])
-                t = min(t, points[i * 2 + 1]); b = max(b, points[i * 2 + 1])
-            }
-            floatArrayOf(l, t, r, b)
-        }
-
-        /** Width used where only one is allowed (PDF /BS, flattened export of even strokes). */
-        val averageWidth: Float get() = widths?.let { w -> width * w.average().toFloat() } ?: width
-    }
-
-    class Note(val x: Float, val y: Float, val text: String, override val color: Int, val size: Float) : Mark {
-        override fun translated(dx: Float, dy: Float) = Note(x + dx, y + dy, text, color, size)
-        override fun recolored(color: Int) = Note(x, y, text, color, size)
-    }
-}
 
 /** The stroke being drawn: which page, how it looks, and its growing geometry. */
 class LiveInk(val page: Int, val color: Int, val width: Float, val highlighter: Boolean, val lasso: Boolean, val stroke: PenStroke)
@@ -510,7 +468,8 @@ internal fun drawInk(c: android.graphics.Canvas, m: Mark.Ink, w: Float, h: Float
     if (m.points.size == 2) {
         c.drawPoint(m.points[0] * w, m.points[1] * h, paint.apply { strokeCap = Paint.Cap.ROUND }); return
     }
-    val path = m.path?.takeIf { m.pathW == w && m.pathH == h } ?: PenMath.path(m.points, w, h, m.path ?: android.graphics.Path()).also {
+    val path = (m.path as? android.graphics.Path)?.takeIf { m.pathW == w && m.pathH == h }
+        ?: PenMath.path(m.points, w, h, (m.path as? android.graphics.Path) ?: android.graphics.Path()).also {
         m.path = it; m.pathW = w; m.pathH = h
     }
     c.drawPath(path, paint)

@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
 import app.lumen.reader.core.PenMath
+import app.lumen.reader.core.drawVariable
+import app.lumen.reader.core.path
 import app.lumen.reader.edit.Look
 import kotlin.math.abs
 import kotlin.math.cos

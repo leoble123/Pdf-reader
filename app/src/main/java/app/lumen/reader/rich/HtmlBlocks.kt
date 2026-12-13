@@ -1,6 +1,5 @@
 package app.lumen.reader.rich
 
-import android.graphics.Bitmap
 import androidx.compose.ui.text.AnnotatedString
 
 /**
@@ -8,7 +7,7 @@ import androidx.compose.ui.text.AnnotatedString
  * It's a tokenizer + style stack rather than a DOM, so malformed markup never throws.
  */
 class HtmlBlocks(
-    private val resolveImage: (src: String) -> (suspend (Int) -> Bitmap?)?
+    private val resolveImage: (src: String) -> (suspend (Int) -> PlatformImage?)?
 ) {
     private val blocks = ArrayList<Block>()
     private var text = StyledText()

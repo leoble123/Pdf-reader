@@ -1,6 +1,6 @@
 # Lumen
 
-A fast, offline file reader, editor and scanner for Android, built with Material You.
+A fast, offline file reader, editor and scanner for Android, built with Material You. There is also [Lumen for PC](#lumen-for-pc), a desktop version for Windows.
 
 Lumen opens PDFs and most other common files, lets you edit them, and includes a document scanner, PDF page tools, a photo editor and a video editor. Everything is drawn on the device. The app has **no `INTERNET` permission**, so it can't send your files anywhere.
 
@@ -100,6 +100,37 @@ A timeline in the style of mobile video apps: it scrolls under a fixed playhead,
 * **PDF rendering runs on one dedicated thread fed by a priority queue.** Visible pages go before prefetches. Among equal priorities the most recent request goes first, so a fast fling renders the page you stop on. Requests for pages that have already scrolled away are dropped. Each page shows a quick low-res preview first, then fades to full quality. The pages next to the current one are prefetched.
 * **Spreadsheet columns are virtualized in the draw phase.** Scrolling sideways only redraws; it never recomposes.
 * **Everything heavy runs off the main thread**: parsing, decoding, searching and thumbnails.
+
+## Lumen for PC
+
+A desktop version for Windows, in [`desktop/`](desktop/), built with Compose Multiplatform. It shares the platform-free code with the Android app directly from `app/src`:
+- the PDF engine
+- the ink model and pen geometry (shape snapping, partial erase)
+- notebook paper
+- the Word/PowerPoint/OpenDocument/EPUB/Excel/CSV/Markdown parsers
+- the syntax highlighter
+
+PDF pages are rendered with PDFBox.
+
+- **Tabs:** open several files at once (Ctrl+Tab switches). Drop files anywhere in the window, use File → Open, or pass them on the command line / "Open with".
+- **PDF:** smooth zoom (Ctrl+wheel, Ctrl +/−), page thumbnails, find with highlighted matches, Light/Sepia/Night page colours, printing (including *Microsoft Print to PDF*), password-protected files, and the page is remembered for next time.
+- **Markup:** pen, highlighter, eraser (whole or partial; right-drag erases with any tool) and text notes, with undo/redo (Ctrl+Z / Ctrl+Y). Hold still to straighten a stroke or snap it to a shape; hold Shift for straight lines. *Save markup* (Ctrl+S) writes real PDF annotations through the shared engine, the same way the phone app does.
+- **Notebooks:** blank, lined, grid or dot paper, with add page and export to PDF.
+- **Organise pages:** merge PDFs, add pictures as pages, reorder, rotate, delete, and extract pages to a new PDF.
+- **Documents:** Word, PowerPoint, OpenDocument and EPUB open as clean, selectable pages with a contents sidebar.
+- **Spreadsheets:** CSV/TSV and Excel open in an editable grid with sheet tabs. Excel saves only patch the edited cells.
+- **Text and code:** an editor with syntax colours and line numbers. Markdown has a live preview.
+- **Images:** PNG, JPEG, WebP, GIF, BMP, TIFF and SVG, with wheel zoom and drag to pan.
+- Web pages, video and audio open in your browser or player.
+
+Lumen for PC stores its data (recents, notebooks, unsaved markup) in `%APPDATA%\Lumen`.
+
+**Build the Windows app** (works from Linux): `desktop/packaging/build-windows.sh`. It produces a portable `Lumen-PC-<version>-windows-x64.zip` containing:
+- `Lumen.exe`, a tiny native launcher with the app icon
+- the app jar
+- a trimmed Java 21 runtime (`jlink`), so nothing needs installing
+
+Unused Material icons are pruned from the jar at build time. Run it from source with `./gradlew :desktop:run`.
 
 ## Build
 
